@@ -53,3 +53,13 @@ Update 1.4.0
 - Public level stats like unique visitors, likes, dislikes, comments etc
 - Changing controls and tutorial with it
 - New .exe file
+
+Level 5: small orb, big orb, mixed gameplay
+Level 6: ball portal, gravity pad, gravity orb
+Level 7: wave portal, 2x gravity, 0.5x gravity
+Level 8:-1x gravity, -2x gravity, speed portal
+Level 9: ufo portal, heavy orb
+Level 10: size portal, teleport portal
+Level 11: spider portal, spider pad
+Level 12: robot portal, dash orb
+Level 13: memory, consistency clicking, moving object

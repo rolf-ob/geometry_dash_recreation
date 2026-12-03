@@ -165,20 +165,12 @@ def draw_wave_trail(game, screen):
 
 def draw_player(game, screen):
     prev_player = game.hitboxes[-1]
-    x_diff = min(game.speed, game.player.width)
+    x_diff = game.player.x - prev_player.x
     y_diff = game.player.y - prev_player.y
-    radians = math.atan(y_diff / x_diff)
-    angle = math.degrees(radians)
-    theta = math.radians(abs(angle))
-    dip_amount = (
-        game.player.width / 2 *
-        (math.sin(theta) + math.cos(theta) - 1)
-    )
-    if angle < 0: dip_amount *= -1
-    dip = -game.sliding * dip_amount
-    game.player_render.x = game.player.x + dip
+    radians = math.atan(y_diff / x_diff) if game.dead == 0 else 0
+    game.player_render.x = game.player.x
     game.player_render.y = game.player.y
-    game.player_render.rotation = angle
+    game.player_render.rotation = math.degrees(radians)
     game.player_render.recompute()
 
     draw_polygon(game, screen, game.player_render.points, game.player.color, 0)

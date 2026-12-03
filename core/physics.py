@@ -8,11 +8,11 @@ from entities.object import Object
 from utils import clamp
 from constants import HEIGHT, FIXED_STEP, CAMERA_MARGIN, GAMEMODE_COLORS
 
-def check_square_slide(game, obj, player, prev_player, on_right):
+def check_square_slide(game, obj, player, prev_player, on_left, on_right):
     entered_top = prev_player["bottom"] < obj.aabb["top"] < player["bottom"]
     on_top = prev_player["bottom"] == obj.aabb["top"] or player["bottom"] == obj.aabb["top"]
 
-    if (entered_top or on_top) and not on_right:
+    if (entered_top or on_top) and not (on_left or on_right):
         game.max_height = obj.aabb["top"] - game.player.height
         game.y_vel = 0
         game.sliding = 1
@@ -21,7 +21,7 @@ def check_square_slide(game, obj, player, prev_player, on_right):
     entered_bottom = prev_player["top"] > obj.aabb["bottom"] > player["top"]
     on_bottom = prev_player["top"] == obj.aabb["bottom"] or player["top"] == obj.aabb["bottom"]
     
-    if (entered_bottom or on_bottom) and not on_right:
+    if (entered_bottom or on_bottom) and not (on_left or on_right):
         game.min_height = obj.aabb["bottom"]
         game.y_vel = 0
         game.sliding = -1
@@ -29,24 +29,34 @@ def check_square_slide(game, obj, player, prev_player, on_right):
 
     return False
 
-def check_up_slope_slide(game, obj, player, prev_player, on_right):
+def check_up_slope_slide(game, obj, player, prev_player, on_left, on_right):
     if obj.shape == "left slope":
+        entered_top = prev_player["bottom"] < obj.aabb["top"] < player["bottom"]
+        on_top = prev_player["bottom"] == obj.aabb["top"] or player["bottom"] == obj.aabb["top"]
+
+        if (entered_top or on_top) and not (on_left or on_right) and game.y_vel <= 0:
+            game.max_height = obj.aabb["top"] - game.player.height
+            game.y_vel = 0
+            game.sliding = 1
+            return True
+        
         if player["bottom"] > obj.aabb["bottom"]:
             return False
 
-        print(player["bottom"] != obj.aabb["top"])
         if player["bottom"] != obj.aabb["top"]:
             intersect = (player["right"] + min(game.speed, game.player.width) - obj.aabb["left"]) / obj.width * obj.height
             game.max_height = obj.aabb["bottom"] - intersect - game.player.height
             game.y_vel = max(game.y_vel, (player["bottom"] - obj.aabb["bottom"] + intersect) / game.speed)
+            game.sliding = -1
+            return True
 
     elif obj.shape == "right slope":
         if player["left"] < obj.aabb["left"]:
             return False
 
-    return True
+    return False
 
-def check_down_slope_slide(game, obj, player, prev_player, on_right):
+def check_down_slope_slide(game, obj, player, prev_player, on_left, on_right):
     if obj.shape == "left slope":
         pass
 
@@ -73,23 +83,24 @@ def check_collision(game):
             if collide(game.player, obj):
                 prev_this_sliding = collide(game.hitboxes[-1], obj)
                 this_sliding = False
+                on_left = prev_player["right"] <= obj.aabb["left"] <= player["right"]
                 on_right = prev_player["left"] <= obj.aabb["right"] <= player["left"]
                 
                 if obj.real_shape == "square" and obj.real_rotation == 0:
-                    this_sliding = check_square_slide(game, obj, player, prev_player, on_right)
+                    this_sliding = check_square_slide(game, obj, player, prev_player, on_left, on_right)
 
                 elif obj.real_shape in ("right slope", "left slope") and obj.real_rotation == 0:
-                    this_sliding = check_up_slope_slide(game, obj, player, prev_player, on_right)
+                    this_sliding = check_up_slope_slide(game, obj, player, prev_player, on_left, on_right)
 
                 elif obj.real_shape in ("right slope", "left slope") and obj.real_rotation == 180:
-                    this_sliding = check_down_slope_slide(game, obj, player, prev_player, on_right)
+                    this_sliding = check_down_slope_slide(game, obj, player, prev_player, on_left, on_right)
 
                 if this_sliding and not prev_this_sliding:
                     begun_sliding = True
                     if game.gamemode == "wave":
                         game.add_wave_part()
 
-                if not (this_sliding or on_right):
+                if not (this_sliding or on_left or on_right):
                     if not game.noclip:
                         game.dead = FIXED_STEP
                         py.mixer.music.pause()
@@ -411,22 +422,22 @@ def update_position(game):
     fall_speed = game.player.height / (-game.speed * abs(game.gravity)) if game.gravity != 0 else 0
     if round(game.y_vel) != fall_speed or game.gravity == 0:
         if game.gamemode == "cube":
+            game.y_vel = max(fall_speed, game.y_vel - 0.05)
             if game.clicking > 0 and (game.on_ground or game.sliding * game.gravity > 0):
                 game.clicked = True
                 game.y_vel = max(game.y_vel, 2.5)
-            game.y_vel = max(fall_speed, game.y_vel - 0.05)
 
         elif game.gamemode == "ship":
+            game.y_vel = max(fall_speed, game.y_vel - 0.015)
             if game.clicking > 0:
                 game.clicked = True
                 game.y_vel = min(-fall_speed, game.y_vel + 0.035)
-            game.y_vel = max(fall_speed, game.y_vel - 0.015)
 
         elif game.gamemode == "ball":
+            game.y_vel = max(fall_speed, game.y_vel - 0.05)
             if game.clicking > 0 and game.on_ground and not game.clicked:
                 game.clicked = True
                 game.gravity *= -1
-            game.y_vel = max(fall_speed, game.y_vel - 0.05)
 
         elif game.gamemode == "wave":
             if game.clicking > 0:
@@ -439,12 +450,13 @@ def update_position(game):
                 game.add_wave_part()
 
         elif game.gamemode == "ufo":
+            game.y_vel = max(fall_speed, game.y_vel - 0.025)
             if game.clicking > 0 and not game.clicked:
                 game.clicked = True
                 game.y_vel = max(game.y_vel, 1.5)
-            game.y_vel = max(fall_speed, game.y_vel - 0.025)
 
         elif game.gamemode == "robot":
+            game.y_vel = max(fall_speed, game.y_vel - 0.05)
             if game.clicking > 0 and game.on_ground and not game.clicked:
                 game.robot_fuel = 100
                 game.clicked = True
@@ -452,7 +464,6 @@ def update_position(game):
             elif game.clicking > 0 and game.clicked and game.robot_fuel != 0:
                 game.robot_fuel -= 1
                 game.y_vel = max(game.y_vel, 1.2)
-            game.y_vel = max(fall_speed, game.y_vel - 0.05)
 
         elif game.gamemode == "spider":
             if game.clicking > 0 and game.on_ground and not game.clicked:
